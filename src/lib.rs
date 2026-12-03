@@ -1,7 +1,7 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // SigmaOS-qrencode - QR Code Generator component
 // qrencode-style QR code generation for terminal/graphics,
-// inspired by Arch's qrencode package.
+// SigmaOS-native component's qrencode package.
 
 use std::fmt;
 
