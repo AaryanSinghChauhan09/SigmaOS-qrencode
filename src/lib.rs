@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SigmaOS-qrencode - QR Code Generator component
-// qrencode-style QR code generation for terminal/graphics,
-// SigmaOS-native component's qrencode package.
+// Real QR encoding (byte mode, Reed-Solomon ECC, masking, format info)
+// via the qrcode crate; SigmaOS-native component's qrencode package.
 
 use std::fmt;
 
@@ -31,6 +31,15 @@ impl ErrorCorrection {
             Self::High => "H",
         }
     }
+
+    fn to_qrcode(self) -> qrcode::EcLevel {
+        match self {
+            Self::Low => qrcode::EcLevel::L,
+            Self::Medium => qrcode::EcLevel::M,
+            Self::Quartile => qrcode::EcLevel::Q,
+            Self::High => qrcode::EcLevel::H,
+        }
+    }
 }
 
 /// QR code versions (1-40, determines size)
@@ -58,42 +67,58 @@ pub struct QrCode {
 }
 
 impl QrCode {
-    /// Create a QR code from text
-    pub fn new(data: &str) -> Self {
-        Self::with_options(data, ErrorCorrection::Quartile, QrVersion(1))
+    /// Create a QR code from text, auto-selecting the smallest version
+    /// that fits at the default Quartile error-correction level.
+    pub fn new(data: &str) -> Result<Self, QrError> {
+        Self::with_ec(data, ErrorCorrection::Quartile)
     }
 
-    /// Create with specific options
-    pub fn with_options(data: &str, ec: ErrorCorrection, version: QrVersion) -> Self {
-        let size = version.size();
-        let mut modules = vec![vec![false; size]; size];
+    /// Create a QR code with a specific error-correction level,
+    /// auto-selecting the smallest fitting version.
+    pub fn with_ec(data: &str, ec: ErrorCorrection) -> Result<Self, QrError> {
+        let code = qrcode::QrCode::with_error_correction_level(data.as_bytes(), ec.to_qrcode())
+            .map_err(|_| QrError::DataTooLong(data.len()))?;
+        Self::from_qrcode(code, ec, data)
+    }
 
-        // Place finder patterns (top-left, top-right, bottom-left)
-        place_finder(&mut modules, 0, 0, size);
-        place_finder(&mut modules, size - 7, 0, size);
-        place_finder(&mut modules, 0, size - 7, size);
-
-        // Place timing patterns
-        place_timing(&mut modules, size);
-
-        // Place alignment patterns (for versions >= 2)
-        if version.0 >= 2 {
-            place_alignment(&mut modules, size);
+    /// Create with specific options. `version` must be large enough to
+    /// hold `data` at the given error-correction level.
+    pub fn with_options(
+        data: &str,
+        ec: ErrorCorrection,
+        version: QrVersion,
+    ) -> Result<Self, QrError> {
+        if !(1..=40).contains(&version.0) {
+            return Err(QrError::InvalidVersion(version.0));
         }
+        let code = qrcode::QrCode::with_version(
+            data.as_bytes(),
+            qrcode::Version::Normal(version.0 as i16),
+            ec.to_qrcode(),
+        )
+        .map_err(|_| QrError::DataTooLong(data.len()))?;
+        Self::from_qrcode(code, ec, data)
+    }
 
-        // Reserve format info areas (simplified)
-        reserve_format_info(&mut modules, size);
-
-        // Fill data area with pseudo-random pattern (simplified)
-        // In real impl, this would encode actual data with Reed-Solomon ECC
-        fill_data(&mut modules, size, data.as_bytes());
-
-        Self {
-            version,
+    fn from_qrcode(code: qrcode::QrCode, ec: ErrorCorrection, data: &str) -> Result<Self, QrError> {
+        let width = code.width();
+        if width == 0 || !(width - 17).is_multiple_of(4) {
+            return Err(QrError::EncodeFailed("unexpected symbol size".into()));
+        }
+        let colors = code.to_colors();
+        if colors.len() != width * width {
+            return Err(QrError::EncodeFailed("module count mismatch".into()));
+        }
+        let mut modules = vec![vec![false; width]; width];
+        for (i, c) in colors.iter().enumerate() {
+            modules[i / width][i % width] = *c == qrcode::types::Color::Dark;
+        }
+        Ok(Self {
+            version: QrVersion(((width - 17) / 4) as u8),
             error_correction: ec,
             modules,
             data: data.to_string(),
-        }
+        })
     }
 
     /// Render as ASCII art
@@ -163,135 +188,23 @@ impl QrCode {
 }
 
 // ============================================================================
-// QR CODE HELPERS
-// ============================================================================
-
-/// Place finder pattern (7x7) at position
-fn place_finder(modules: &mut Vec<Vec<bool>>, x: usize, y: usize, size: usize) {
-    for dy in 0..7 {
-        for dx in 0..7 {
-            let px = x + dx;
-            let py = y + dy;
-            if px >= size || py >= size { continue; }
-            // Finder pattern: outer ring dark, inner ring light, center dark
-            let is_outer = dx == 0 || dx == 6 || dy == 0 || dy == 6;
-            let is_inner = dx >= 2 && dx <= 4 && dy >= 2 && dy <= 4;
-            modules[py][px] = is_outer || is_inner;
-        }
-    }
-}
-
-/// Place timing patterns (alternating line)
-fn place_timing(modules: &mut Vec<Vec<bool>>, size: usize) {
-    for i in 8..size - 8 {
-        // Horizontal timing (row 6)
-        modules[6][i] = i % 2 == 0;
-        // Vertical timing (col 6)
-        modules[i][6] = i % 2 == 0;
-    }
-}
-
-/// Place alignment patterns (for version >= 2)
-fn place_alignment(modules: &mut Vec<Vec<bool>>, size: usize) {
-    // Simplified: place one alignment pattern at center for small versions
-    if size < 25 { return; }
-    let pos = size - 7;
-    // 5x5 alignment pattern
-    for dy in 0..5 {
-        for dx in 0..5 {
-            let px = pos + dx;
-            let py = pos + dy;
-            if px >= size || py >= size { continue; }
-            let is_outer = dx == 0 || dx == 4 || dy == 0 || dy == 4;
-            let is_center = dx == 2 && dy == 2;
-            modules[py][px] = is_outer || is_center;
-        }
-    }
-}
-
-/// Reserve format information areas
-fn reserve_format_info(modules: &mut Vec<Vec<bool>>, size: usize) {
-    // Format info is stored around finder patterns
-    // Top-left: rows 0-8, cols 0-8 (around finder)
-    // Top-right: row 8, cols size-8 to size-1
-    // Bottom-left: rows size-7 to size-1, col 8
-    // Simplified: just mark as reserved (false)
-    for i in 0..9 {
-        if i < size {
-            modules[8][i] = false;
-            modules[i][8] = false;
-        }
-    }
-    for i in 0..8 {
-        if size - 1 - i < size {
-            modules[8][size - 1 - i] = false;
-            modules[size - 1 - i][8] = false;
-        }
-    }
-}
-
-/// Fill data area with pseudo-random pattern based on input
-fn fill_data(modules: &mut Vec<Vec<bool>>, size: usize, data: &[u8]) {
-    // Simple deterministic fill: use data bytes as seed for pattern
-    let mut seed: u32 = 0x12345678;
-    for &b in data {
-        seed = seed.wrapping_mul(1103515245).wrapping_add(b as u32);
-    }
-
-    for y in 0..size {
-        for x in 0..size {
-            // Skip finder/timing/alignment areas (already set)
-            if is_function_pattern(x, y, size) { continue; }
-            // Simple LCG for pseudo-random fill
-            seed = seed.wrapping_mul(1103515245).wrapping_add(12345);
-            modules[y][x] = (seed >> 16) & 1 == 1;
-        }
-    }
-}
-
-/// Whether position is a function pattern (finder/timing/alignment/format)
-fn is_function_pattern(x: usize, y: usize, size: usize) -> bool {
-    // Finder patterns (7x7 at corners + separator)
-    let in_tl = x < 9 && y < 9;
-    let in_tr = x >= size - 8 && y < 9;
-    let in_bl = x < 9 && y >= size - 8;
-    if in_tl || in_tr || in_bl { return true; }
-
-    // Timing patterns
-    if y == 6 || x == 6 { return true; }
-
-    // Format info areas
-    if (y == 8 && x < 9) || (x == 8 && y < 9) { return true; }
-    if y == 8 && x >= size - 8 { return true; }
-    if x == 8 && y >= size - 7 { return true; }
-
-    // Alignment pattern (bottom-right area for v2+)
-    if size >= 25 {
-        let pos = size - 7;
-        if x >= pos - 1 && x <= pos + 5 && y >= pos - 1 && y <= pos + 5 {
-            return true;
-        }
-    }
-
-    false
-}
-
-// ============================================================================
 // QR CODE UTILITIES
 // ============================================================================
 
-/// Estimate QR version needed for data length
+/// Estimate the smallest QR version that fits `data_len` bytes at the
+/// given error-correction level. Returns version 40 (maximum) when the
+/// data exceeds capacity.
 pub fn estimate_version(data_len: usize, ec: ErrorCorrection) -> QrVersion {
-    // Simplified capacity table (bytes per version for EC level)
-    // Real capacities vary; this is approximate
-    let capacity = match ec {
-        ErrorCorrection::Low => 170,
-        ErrorCorrection::Medium => 130,
-        ErrorCorrection::Quartile => 100,
-        ErrorCorrection::High => 80,
-    };
-    let version = (data_len / capacity) + 1;
-    QrVersion(version.min(40) as u8)
+    // Byte-mode capacity depends only on length; zero bytes always encode
+    // in byte mode, so this probe is exact for capacity purposes.
+    let probe = vec![0u8; data_len];
+    for v in 1..=40i16 {
+        if qrcode::QrCode::with_version(&probe, qrcode::Version::Normal(v), ec.to_qrcode()).is_ok()
+        {
+            return QrVersion(v as u8);
+        }
+    }
+    QrVersion(40)
 }
 
 /// Validate QR code data
@@ -302,7 +215,10 @@ pub fn validate_data(data: &str) -> Result<(), QrError> {
     if data.len() > 4000 {
         return Err(QrError::DataTooLong(data.len()));
     }
-    if data.chars().any(|c| c.is_control() && c != '\n' && c != '\t') {
+    if data
+        .chars()
+        .any(|c| c.is_control() && c != '\n' && c != '\t')
+    {
         return Err(QrError::InvalidChars);
     }
     Ok(())
@@ -315,8 +231,10 @@ pub fn wifi_qr(ssid: &str, password: &str, encryption: &str) -> String {
 
 /// Generate contact QR code (vCard format)
 pub fn contact_qr(name: &str, phone: &str, email: &str) -> String {
-    format!("BEGIN:VCARD\nVERSION:3.0\nFN:{}\nTEL:{}\nEMAIL:{}\nEND:VCARD",
-        name, phone, email)
+    format!(
+        "BEGIN:VCARD\nVERSION:3.0\nFN:{}\nTEL:{}\nEMAIL:{}\nEND:VCARD",
+        name, phone, email
+    )
 }
 
 /// Generate URL QR code
@@ -333,6 +251,8 @@ pub enum QrError {
     EmptyData,
     DataTooLong(usize),
     InvalidChars,
+    InvalidVersion(u8),
+    EncodeFailed(String),
 }
 
 impl fmt::Display for QrError {
@@ -341,6 +261,8 @@ impl fmt::Display for QrError {
             Self::EmptyData => write!(f, "QR code data is empty"),
             Self::DataTooLong(n) => write!(f, "data too long for QR code: {} bytes", n),
             Self::InvalidChars => write!(f, "invalid characters in QR data"),
+            Self::InvalidVersion(v) => write!(f, "invalid QR version: {}", v),
+            Self::EncodeFailed(e) => write!(f, "QR encode failed: {}", e),
         }
     }
 }
@@ -364,14 +286,15 @@ mod tests {
 
     #[test]
     fn test_qr_creation() {
-        let qr = QrCode::new("https://example.com");
-        assert_eq!(qr.module_count(), 21); // version 1
+        let qr = QrCode::new("https://example.com").unwrap();
+        assert_eq!(qr.module_count(), qr.version.size());
+        assert!(qr.version.0 >= 1 && qr.version.0 <= 40);
         assert_eq!(qr.data, "https://example.com");
     }
 
     #[test]
     fn test_finder_patterns() {
-        let qr = QrCode::new("test");
+        let qr = QrCode::new("test").unwrap();
         // Top-left finder: center should be dark
         assert!(qr.is_dark(3, 3));
         // Top-right finder
@@ -382,7 +305,7 @@ mod tests {
 
     #[test]
     fn test_ascii_render() {
-        let qr = QrCode::new("hello");
+        let qr = QrCode::new("hello").unwrap();
         let ascii = qr.to_ascii();
         assert!(ascii.contains("██"));
         assert!(ascii.len() > 100);
@@ -390,7 +313,7 @@ mod tests {
 
     #[test]
     fn test_unicode_render() {
-        let qr = QrCode::new("hello");
+        let qr = QrCode::new("hello").unwrap();
         let unicode = qr.to_unicode();
         assert!(unicode.contains('█'));
         assert!(unicode.contains(' '));
@@ -398,16 +321,16 @@ mod tests {
 
     #[test]
     fn test_matrix_render() {
-        let qr = QrCode::new("hello");
+        let qr = QrCode::new("hello").unwrap();
         let matrix = qr.to_matrix();
         assert!(matrix.contains('1'));
         assert!(matrix.contains('0'));
-        assert_eq!(matrix.lines().count(), 21);
+        assert_eq!(matrix.lines().count(), qr.module_count());
     }
 
     #[test]
     fn test_error_correction() {
-        let qr = QrCode::with_options("test", ErrorCorrection::High, QrVersion(1));
+        let qr = QrCode::with_options("test", ErrorCorrection::High, QrVersion(1)).unwrap();
         assert_eq!(qr.error_correction, ErrorCorrection::High);
         assert_eq!(qr.error_correction.as_str(), "H");
     }
@@ -437,8 +360,41 @@ mod tests {
 
     #[test]
     fn test_estimate_version() {
-        assert_eq!(estimate_version(50, ErrorCorrection::Quartile).0, 1);
-        assert_eq!(estimate_version(200, ErrorCorrection::Quartile).0, 3);
-        assert_eq!(estimate_version(5000, ErrorCorrection::Quartile).0, 40); // capped
+        // Small payloads fit version 1 at every EC level.
+        assert_eq!(estimate_version(7, ErrorCorrection::High).0, 1);
+        // Estimate is monotonic non-decreasing in length.
+        let v1 = estimate_version(50, ErrorCorrection::Quartile).0;
+        let v2 = estimate_version(500, ErrorCorrection::Quartile).0;
+        assert!(v2 >= v1);
+        // Oversized input saturates at version 40.
+        assert_eq!(estimate_version(5000, ErrorCorrection::Low).0, 40);
+        // Estimate agrees with actual encoding for byte-mode data
+        // (non-ASCII forces byte mode, matching the zero-byte probe).
+        let data = "é".repeat(100); // 200 bytes, byte mode
+        let est = estimate_version(data.len(), ErrorCorrection::Medium);
+        let qr = QrCode::with_ec(&data, ErrorCorrection::Medium).unwrap();
+        assert_eq!(qr.version, est);
+    }
+
+    #[test]
+    fn test_version_grows_with_data() {
+        let small = QrCode::new("hi").unwrap();
+        let big = QrCode::new(&"x".repeat(500)).unwrap();
+        assert!(big.version.0 > small.version.0);
+        assert_eq!(big.module_count(), big.version.size());
+    }
+
+    #[test]
+    fn test_too_much_data_errors() {
+        let huge = "x".repeat(10_000);
+        assert!(QrCode::new(&huge).is_err());
+        assert!(QrCode::with_options("test", ErrorCorrection::High, QrVersion(1)).is_ok());
+        assert!(QrCode::with_options(&huge, ErrorCorrection::Low, QrVersion(40)).is_err());
+    }
+
+    #[test]
+    fn test_invalid_version_errors() {
+        assert!(QrCode::with_options("x", ErrorCorrection::Low, QrVersion(0)).is_err());
+        assert!(QrCode::with_options("x", ErrorCorrection::Low, QrVersion(41)).is_err());
     }
 }
