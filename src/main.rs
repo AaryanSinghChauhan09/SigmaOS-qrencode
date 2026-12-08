@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! SigmaOS-qrencode — QR code generator CLI.
 //!
 //! Commands:

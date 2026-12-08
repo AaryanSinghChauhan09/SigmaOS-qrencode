@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SigmaOS-qrencode - QR Code Generator component
 // Real QR encoding (byte mode, Reed-Solomon ECC, masking, format info)
