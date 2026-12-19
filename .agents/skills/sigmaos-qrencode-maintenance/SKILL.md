@@ -1,6 +1,6 @@
 ---
 name: sigmaos-qrencode-maintenance
-description: Maintain SigmaOS-qrencode (system): SigmaOS SigmaOS-qrencode component
+description: "Maintain SigmaOS-qrencode (system): SigmaOS SigmaOS-qrencode component"
 ---
 
 # SigmaOS-qrencode Maintenance & Parity Skill
