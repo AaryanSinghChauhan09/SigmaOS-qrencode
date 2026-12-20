@@ -3,7 +3,7 @@ name = "SigmaOS-qrencode"
 tier = 2
 stability = "beta"
 language = "rust"
-description = "SigmaOS SigmaOS-qrencode component"
+description = "SigmaOS-qrencode — QR code generator CLI"
 upstream = []
 
 [contract]
