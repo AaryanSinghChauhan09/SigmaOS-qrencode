@@ -1,6 +1,6 @@
 # SigmaOS-qrencode
 
-SigmaOS SigmaOS-qrencode component
+SigmaOS-qrencode — QR code generator CLI.
 
 ## Overview
 
