@@ -7,7 +7,7 @@ description = "SigmaOS-qrencode — QR code generator CLI"
 upstream = []
 
 [contract]
-provides = ["component"]
+provides = ["qrencode", "sigmaos-qrencode"]
 depends_on = []
 
 [maturity]
