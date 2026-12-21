@@ -1,6 +1,6 @@
 # SigmaOS-qrencode Component Wiki
 
-SigmaOS SigmaOS-qrencode component
+SigmaOS-qrencode — QR code generator CLI
 
 ## Component contract
 
