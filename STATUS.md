@@ -4,7 +4,7 @@
 
 ## 1. Current Working Status
 
-- **Description:** SigmaOS SigmaOS-qrencode component
+- **Description:** SigmaOS-qrencode — QR code generator CLI
 - **Working State:** **Implemented & Tested**
 - **Component Metadata:** Name `SigmaOS-qrencode` · Version `0.1.0` · Kind `component` · Category `Components`
 - **Declared Maturity:** `Implemented` | **Active Registry (`COMPONENTS-ACTIVE.toml`):** No
