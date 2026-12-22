@@ -4,7 +4,7 @@ SigmaOS-qrencode — QR code generator CLI
 
 ## Component contract
 
-- **Provides:** component
+- **Provides:** `qrencode`, `sigmaos-qrencode`
 - **Maturity:** Implemented
 - **Language:** rust
 
