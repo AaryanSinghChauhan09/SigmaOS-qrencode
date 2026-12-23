@@ -1,6 +1,6 @@
 # SigmaOS-qrencode
 
-- **Description:** SigmaOS-qrencode — QR code generator CLI
+- **Description:** QR code generator CLI
 - **Language:** rust · **Maturity:** Implemented
 - **Implementation:** Rust crate — 2 source file(s), ~590 non-empty LOC
 - **Tests:** `tests/` present

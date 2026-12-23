@@ -1,10 +1,10 @@
 # SigmaOS-qrencode
 
-SigmaOS-qrencode — QR code generator CLI.
+QR code generator CLI.
 
 ## Overview
 
-`SigmaOS-qrencode` — SigmaOS-qrencode — QR code generator CLI. It follows the fleet-wide
+`SigmaOS-qrencode` — QR code generator CLI. It follows the fleet-wide
 engineering principles: single responsibility, fail-fast errors, secure
 defaults, AAA-tested code, and SigmaOS identity only.
 
