@@ -1,5 +1,5 @@
 [component]
-name = "qrencode"
+name = "SigmaOS-qrencode"
 tier = 2
 stability = "scaffold"
 language = "rust"
@@ -12,6 +12,6 @@ provides = ["component"]
 depends_on = []
 
 [maturity]
-status = "Scaffold"
-test_evidence = "Compiles and passes AAA unit tests"
-next_milestone = "Hardware and runtime integration"
+status = "Beta"
+test_evidence = "cargo test: 13 tests green; 6/6 byte-identical vs python-qrcode oracle"
+next_milestone = "PNG output; mode segmentation; micro-QR"
