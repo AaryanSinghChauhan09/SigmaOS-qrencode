@@ -8,7 +8,7 @@ description = "SigmaOS qrencode component"
 upstream = []
 
 [contract]
-provides = ["component"]
+provides = ["qrencode", "sigmaos-qrencode", "qr-generator"]
 depends_on = []
 
 [maturity]
