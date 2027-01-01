@@ -89,7 +89,7 @@ Section: utils
 Priority: optional
 Depends: libc6
 Description: QR code generator — UTF-8 block-art and ANSI output for text payloads
- QR code generator — UTF-8 block-art and ANSI output for text payloads
+ SigmaOS component: QR code generator — UTF-8 block-art and ANSI output for text payloads
 CTL
 
 PKG_DESC="$(sed -n 's/^Description: //p' "${STAGE}/DEBIAN/control" | head -1)"
