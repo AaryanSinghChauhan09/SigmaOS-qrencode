@@ -1,6 +1,7 @@
 ## SigmaOS-qrencode
 
 - [Home](Home.md)
+- [Development-Plan](Development-Plan.md) — SigmaOS-qrencode — Development Plan
 - [qrencode_Wiki](qrencode_Wiki.md) — SigmaOS-qrencode Component Wiki
 
 ## Fleet
