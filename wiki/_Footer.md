@@ -1,0 +1,1 @@
+**SigmaOS-qrencode** · [Repository](https://github.com/AaryanSinghChauhan09/SigmaOS-qrencode) · [Issues](https://github.com/AaryanSinghChauhan09/SigmaOS-qrencode/issues) · [SigmaOS Wiki](https://github.com/AaryanSinghChauhan09/SigmaOS/wiki)
