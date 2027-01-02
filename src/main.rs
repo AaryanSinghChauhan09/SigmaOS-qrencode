@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 //! sigmaos-qrencode — QR Code generator CLI.
 //!
 //! Usage:
